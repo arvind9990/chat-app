@@ -39,10 +39,6 @@ function Profile() {
               <p>{loggedInUser.username}</p>
             </div>
             <div>
-              <h2>Password</h2>
-              <p>{loggedInUser.password}</p>
-            </div>
-            <div>
               <h2>Gender</h2>
               <p>{loggedInUser.gender}</p>
             </div>

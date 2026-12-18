@@ -16,9 +16,21 @@ function Signin() {
 
   const [error, setError] = useState({ email: "", password: "" });
 
+  const handleSubmit = async (event) => {
+    event?.preventDefault();
+    await signin(
+      credentials,
+      error,
+      setError,
+      navigate,
+      login,
+      setLoggedInUser
+    );
+  };
+
   return (
     <div className="signin-container">
-      <form className="signin-form">
+      <form className="signin-form" onSubmit={handleSubmit}>
         <h2>Sign In</h2>
 
         <div>
@@ -46,21 +58,7 @@ function Signin() {
         </div>
 
         <div style={{ textAlign: "center" }}>
-          <button
-            type="button"
-            onClick={() => {
-              signin(
-                credentials,
-                error,
-                setError,
-                navigate,
-                login,
-                setLoggedInUser
-              );
-            }}
-          >
-            Sign In
-          </button>
+          <button type="submit">Sign In</button>
         </div>
 
         <div className="forgot-password">

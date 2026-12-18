@@ -1,44 +1,43 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 
-export function signup(formData, navigate) {
-  if (checkValidation(formData)) {
-    return;
-  }
+export async function signup(formData, navigate) {
+  if (checkValidation(formData)) return false;
 
   const data = {
     username: formData.username.trim(),
     password: formData.password,
-    email: formData.email.trim(),
+    email: formData.email.trim().toLowerCase(),
     city: formData.city.trim(),
     gender: formData.gender,
   };
 
-  const file = formData.file;
-  const fileReader = new FileReader();
+  try {
+    const file = formData.file;
+    const fileReader = new FileReader();
+    const fileData = await new Promise((resolve, reject) => {
+      fileReader.onload = () => resolve(fileReader.result);
+      fileReader.onerror = () => reject(new Error("Could not read profile photo"));
+      fileReader.readAsDataURL(file);
+    });
 
-  fileReader.readAsDataURL(file);
+    const res = await axios.post(
+      `${import.meta.env.VITE_BACKEND_URL}/api/auth/sign-up`,
+      { ...data, file: fileData }
+    );
 
-  fileReader.onloadend = () => {
-    axios
-      .post(`${import.meta.env.VITE_BACKEND_URL}/api/auth/sign-up`, {
-        ...data,
-        file: fileReader.result,
-      })
-      .then((res) => {
-        if (res.data.ok) {
-          toast.success("Account Created");
-          setTimeout(() => {
-            navigate("/");
-          }, 1000);
-        } else {
-          throw Error(res.data.error);
-        }
-      })
-      .catch((error) => {
-        toast.error(error.message);
-      });
-  };
+    if (res.data.ok) {
+      toast.success("Account Created", { autoClose: 1000 });
+      setTimeout(() => navigate("/"), 1000);
+      return true;
+    }
+
+    throw new Error(res.data.error || "Account creation failed");
+  } catch (error) {
+    const message = error.response?.data?.error || error.message || "Account creation failed";
+    toast.error(message);
+    return false;
+  }
 }
 
 function checkValidation(formData) {
@@ -52,12 +51,17 @@ function checkValidation(formData) {
     return true;
   }
 
+  if (formData.password.length < 6) {
+    toast.error("Password must be at least 6 characters");
+    return true;
+  }
+
   if (!formData.email.trim()) {
     toast.error("Email is required");
     return true;
   }
 
-  if (!formData.email.endsWith("@gmail.com")) {
+  if (!formData.email.trim().toLowerCase().endsWith("@gmail.com")) {
     toast.error("Only Gmail allowed (@gmail.com)");
     return true;
   }

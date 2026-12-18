@@ -9,96 +9,115 @@ import EmojiPicker from "emoji-picker-react";
 
 function ChatAreaFooter({ socket }) {
   const messageRef = useRef(null);
-  const imageRef = useRef(null);
+  const mediaRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
   const [showEmoji, setShowEmoji] = useState(false);
+  const [replyTo, setReplyTo] = useState(null);
+  const [isRecording, setIsRecording] = useState(false);
   const { loggedInUser } = useContext(loggedInUserContext);
   const { startChatUserData } = useContext(startChatContext);
   const { setAllChats } = useContext(allChatContext);
 
   useEffect(() => {
-    const handleReceived = (data) => {
-      setAllChats((prevAllMessages) =>
-        prevAllMessages ? [...prevAllMessages, data] : [data]
-      );
+    const handleReceived = (data) => setAllChats((messages) => (messages ? [...messages, data] : [data]));
+    const handleReply = (event) => setReplyTo(event.detail);
+    socket?.on("received-message", handleReceived);
+    window.addEventListener("chat-reply", handleReply);
+    return () => {
+      socket?.off("received-message", handleReceived);
+      window.removeEventListener("chat-reply", handleReply);
     };
-    socket.on("received-message", handleReceived);
-    return () => socket.off("received-message", handleReceived);
   }, [socket, setAllChats]);
 
   const sendMessage = () => {
-    if (!messageRef.current.value.trim()) {
-      toast.error("Please Enter the Message", { autoClose: 1500 });
-      return;
-    }
-    const msgText = messageRef.current.value;
+    const value = messageRef.current?.value.trim();
+    if (!value) return toast.error("Please Enter the Message", { autoClose: 1500 });
+
     axios
       .post(`${import.meta.env.VITE_BACKEND_URL}/api/chats/new-message`, {
         userIds: [loggedInUser._id, startChatUserData.id],
-        message: msgText,
+        message: value,
         senderId: loggedInUser._id,
+        type: "text",
+        replyTo: replyTo ? { _id: replyTo._id, senderId: replyTo.senderId, message: replyTo.message, type: replyTo.type } : undefined,
       })
       .then((res) => {
-        if (res.data.ok) {
-          const savedMessage = res.data.result;
-          socket.emit("send-message", savedMessage);
-          setAllChats((prev) => prev ? [...prev, savedMessage] : [savedMessage]);
-          messageRef.current.value = "";
-          setShowEmoji(false);
-        } else {
-          throw Error(res.data.error);
-        }
+        if (!res.data.ok) throw Error(res.data.error);
+        socket?.emit("send-message", res.data.result);
+        socket?.emit("typing", { from: loggedInUser._id, to: startChatUserData.id, typing: false });
+        setAllChats((messages) => (messages ? [...messages, res.data.result] : [res.data.result]));
+        messageRef.current.value = "";
+        setReplyTo(null);
+        setShowEmoji(false);
       })
-      .catch((error) => {
-        toast.error(error.message, { autoClose: 1500 });
-      });
+      .catch((error) => toast.error(error.message, { autoClose: 1500 }));
   };
 
-  const handleImageChange = async (e) => {
-    const file = e.target.files[0];
+  const sendFile = async (file) => {
     if (!file) return;
-
-    // Fix: File size check
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image size should be less than 5MB", { autoClose: 2000 });
-      return;
-    }
-
-    // Fix: File type check
-    if (!file.type.startsWith("image/")) {
-      toast.error("Only image files allowed", { autoClose: 2000 });
-      return;
-    }
+    if (file.size > 25 * 1024 * 1024) return toast.error("File should be less than 25MB", { autoClose: 2000 });
 
     const formData = new FormData();
-    formData.append("image", file);
+    formData.append("file", file);
     formData.append("userId1", loggedInUser._id);
     formData.append("userId2", startChatUserData.id);
     formData.append("senderId", loggedInUser._id);
 
-    axios
-      .post(`${import.meta.env.VITE_BACKEND_URL}/api/chats/send-image`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
-      .then((res) => {
-        if (res.data.ok) {
-          socket.emit("send-message", res.data.result);
-          setAllChats((prev) => prev ? [...prev, res.data.result] : [res.data.result]);
-          toast.success("Image Sent!", { autoClose: 1000 });
-        } else {
-          throw Error(res.data.error);
-        }
-      })
-      .catch((error) => {
-        toast.error(error.message, { autoClose: 1000 });
-      });
+    try {
+      const res = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/chats/send-media`, formData, { headers: { "Content-Type": "multipart/form-data" } });
+      if (!res.data.ok) throw Error(res.data.error);
+      socket?.emit("send-message", res.data.result);
+      setAllChats((messages) => (messages ? [...messages, res.data.result] : [res.data.result]));
+      toast.success("Sent successfully", { autoClose: 1000 });
+    } catch (error) {
+      toast.error(error.message || "Upload failed", { autoClose: 1500 });
+    }
+  };
+
+  const toggleRecording = async () => {
+    if (isRecording) {
+      recorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast.error("Voice recording is not supported");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => event.data.size && chunksRef.current.push(event.data);
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        sendFile(new File([blob], `voice-${Date.now()}.webm`, { type: blob.type }));
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      toast.error("Microphone permission denied");
+    }
+  };
+
+  const handleTyping = (event) => {
+    socket?.emit("typing", { from: loggedInUser._id, to: startChatUserData.id, typing: event.target.value.length > 0 });
   };
 
   return (
     <div className="chat-area-footer">
+      {replyTo && (
+        <div className="reply-composer">
+          <span>Replying to: {replyTo.type === "text" ? replyTo.message : `📎 ${replyTo.type}`}</span>
+          <button type="button" onClick={() => setReplyTo(null)}>
+            ×
+          </button>
+        </div>
+      )}
       <div className="emoji">
         <EmojiPicker
           onEmojiClick={(event) => {
-            messageRef.current.value = messageRef.current.value + event.emoji;
+            messageRef.current.value += event.emoji;
           }}
           open={showEmoji}
           width={800}
@@ -108,18 +127,25 @@ function ChatAreaFooter({ socket }) {
       <input
         ref={messageRef}
         type="text"
-        placeholder="enter message"
-        onKeyDown={(e) => { if (e.key === "Enter") sendMessage(); }}
+        placeholder="Enter message"
+        onChange={handleTyping}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") sendMessage();
+        }}
       />
       <input
         type="file"
-        accept="image/*"
-        ref={imageRef}
+        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+        ref={mediaRef}
         style={{ display: "none" }}
-        onChange={handleImageChange}
+        onChange={(event) => {
+          sendFile(event.target.files[0]);
+          event.target.value = "";
+        }}
       />
       <div className="chat-area-footer-icons">
-        <i className="bi bi-image-fill" onClick={() => imageRef.current.click()}></i>
+        <i className="bi bi-paperclip" title="Send media or document" onClick={() => mediaRef.current.click()}></i>
+        <i className={`bi ${isRecording ? "bi-stop-circle-fill recording" : "bi-mic-fill"}`} title="Voice message" onClick={toggleRecording}></i>
         <i className="bi bi-emoji-heart-eyes-fill" onClick={() => setShowEmoji(!showEmoji)}></i>
         <i className="bi bi-send-check" onClick={sendMessage}></i>
       </div>

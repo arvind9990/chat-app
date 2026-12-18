@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Chat App</string>
+        <string>Arvi Chat</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -66,5 +66,11 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Arvi Chat uses the camera for video calls and profile photos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Arvi Chat uses the microphone for audio and video calls.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Arvi Chat uses photo access to let you choose and share profile images.</string>
 </dict>
 </plist>

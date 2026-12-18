@@ -1,5 +1,6 @@
 const User = require("../model/authModel");
 const Chat = require("../model/chatModel");
+const bcrypt = require("bcryptjs");
 
 async function getAllUsers(req, res) {
   const loggedInUserId = req.params.id;
@@ -19,10 +20,72 @@ async function getAllUsers(req, res) {
   }
 }
 
-function updateUser(req, res) {
-  User.updateOne({ _id: req.params.id }, { $set: req.body })
-    .then(() => res.send({ ok: true, result: "user-updated" }))
-    .catch(() => res.send({ ok: false, error: "failed to update data" }));
+async function updateUser(req, res) {
+  const data = req.body || {};
+  const updates = {};
+
+  if (data.username !== undefined) {
+    if (typeof data.username !== "string" || !data.username.trim()) {
+      return res.status(400).json({ ok: false, error: "Username is required" });
+    }
+    updates.username = data.username.trim();
+  }
+
+  if (data.email !== undefined) {
+    if (typeof data.email !== "string" || !data.email.trim().toLowerCase().endsWith("@gmail.com")) {
+      return res.status(400).json({ ok: false, error: "Only Gmail address allowed (@gmail.com)" });
+    }
+    updates.email = data.email.trim().toLowerCase();
+  }
+
+  if (data.city !== undefined) {
+    if (typeof data.city !== "string" || !data.city.trim()) {
+      return res.status(400).json({ ok: false, error: "City is required" });
+    }
+    updates.city = data.city.trim();
+  }
+
+  if (data.gender !== undefined) {
+    if (!["male", "female", "other"].includes(data.gender)) {
+      return res.status(400).json({ ok: false, error: "Invalid gender" });
+    }
+    updates.gender = data.gender;
+  }
+
+  if (data.password) {
+    if (typeof data.password !== "string" || data.password.length < 6) {
+      return res.status(400).json({ ok: false, error: "Password must be at least 6 characters" });
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ ok: false, error: "No profile changes provided" });
+  }
+
+  try {
+    if (data.password) {
+      updates.password = await bcrypt.hash(data.password, 10);
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+    if (!user) {
+      return res.status(404).json({ ok: false, error: "User not found" });
+    }
+
+    const safeUser = user.toObject();
+    delete safeUser.password;
+    return res.json({ ok: true, user: safeUser });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ ok: false, error: "Email already registered" });
+    }
+    console.error("Profile update error:", error);
+    return res.status(500).json({ ok: false, error: "Failed to update profile" });
+  }
 }
 
 async function deleteUser(req, res) {

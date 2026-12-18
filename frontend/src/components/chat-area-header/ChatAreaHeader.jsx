@@ -1,10 +1,19 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import startChatContext from "../../context/startChatContext";
 import "./ChatAreaHeader.css";
 
-function ChatAreaHeader({ onStartCall }) {
+function ChatAreaHeader({ socket, onStartCall }) {
   const { startChatUserData } = useContext(startChatContext);
   const [showBigImage, setShowBigImage] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+
+  useEffect(() => {
+    const handleTyping = (data) => {
+      if (data?.from === startChatUserData?.id) setIsTyping(Boolean(data.typing));
+    };
+    socket?.on("typing", handleTyping);
+    return () => socket?.off("typing", handleTyping);
+  }, [socket, startChatUserData?.id]);
 
   const handleCall = (callType) => {
     if (!startChatUserData) return;
@@ -23,7 +32,10 @@ function ChatAreaHeader({ onStartCall }) {
           alt={startChatUserData?.username}
           onClick={() => setShowBigImage(true)}
         />
-        <h2>{startChatUserData?.username}</h2>
+        <div>
+          <h2>{startChatUserData?.username}</h2>
+          {isTyping && <span className="typing-status">typing…</span>}
+        </div>
       </div>
 
       <div className="rightHeaderPart">

@@ -1,16 +1,19 @@
 const mongoose = require("mongoose");
 
-const mongodbServerUrl = process.env.MONGO_URL;
+async function createMongodbConnection() {
+  const mongodbServerUrl = process.env.MONGO_URL;
 
-function createMongodbConnection() {
-  return mongoose
-    .connect(mongodbServerUrl)
-    .then(() => {
-      console.log("✅ Connected with MongoDB");
-    })
-    .catch((err) => {
-      console.log("❌ MongoDB Connection Failed:", err.message);
-    });
+  if (!mongodbServerUrl) {
+    throw new Error("MONGO_URL is not configured in backend/.env");
+  }
+
+  try {
+    await mongoose.connect(mongodbServerUrl);
+    console.log("✅ Connected with MongoDB");
+  } catch (error) {
+    console.log("❌ MongoDB Connection Failed:", error.message);
+    throw error;
+  }
 }
 
 module.exports = createMongodbConnection;

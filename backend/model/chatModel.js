@@ -1,30 +1,31 @@
 const mongoose = require("mongoose");
 
+const ReactionSchema = new mongoose.Schema(
+  {
+    userId: { type: String, required: true },
+    emoji: { type: String, required: true },
+  },
+  { _id: false }
+);
+
 const ChatSchema = new mongoose.Schema(
   {
-    userIds: [
-      { type: String, required: true },
-      { type: String, required: true },
-    ],
-    message: {
+    userIds: [{ type: String, required: true }],
+    message: { type: String, default: "" },
+    senderId: { type: String },
+    type: { type: String, default: "text" },
+    fileName: { type: String, default: "" },
+    mimeType: { type: String, default: "" },
+    replyTo: {
+      _id: String,
+      senderId: String,
+      message: String,
       type: String,
     },
-    senderId: {
-      type: String,
-    },
-    type: {
-      type: String,
-      default: "text",
-    },
-    isDeleted: {
-      type: Boolean,
-      default: false,
-    },
-    // ADD - seen status for double tick
-    seen: {
-      type: Boolean,
-      default: false,
-    },
+    reactions: [ReactionSchema],
+    isDeleted: { type: Boolean, default: false },
+    delivered: { type: Boolean, default: true },
+    seen: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

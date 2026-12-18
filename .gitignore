@@ -1,3 +1,6 @@
-
 .env
 dist
+# Android Play Store signing secrets
+*.jks
+*.keystore
+android-signing.properties

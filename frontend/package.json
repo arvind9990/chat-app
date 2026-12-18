@@ -1,13 +1,21 @@
 {
-  "name": "frontend-chatapp",
+  "name": "arvi-chat",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "test": "vitest run",
+    "preview": "vite preview",
+    "mobile:sync": "npm run build && npx cap sync",
+    "android:open": "npx cap open android",
+    "android:aab": "npm run mobile:sync && cd android && gradlew.bat bundleRelease",
+    "android:apk": "npm run mobile:sync && cd android && gradlew.bat assembleRelease",
+    "electron:start": "npm run build && electron electron-main.cjs",
+    "windows:build": "npm run build && electron-builder --win nsis",
+    "windows:portable": "npm run build && electron-builder --win portable"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
@@ -28,10 +36,40 @@
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "vite": "^7.2.2"
+    "vite": "^7.2.2",
+    "vitest": "^5.1.2"
+  },
+  "main": "electron-main.cjs",
+  "build": {
+    "appId": "com.arvichat.app",
+    "productName": "Arvi Chat",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron-main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "ArviChat-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "differentialPackage": false
+    },
+    "compression": "normal"
   }
 }

@@ -254,7 +254,7 @@ function Home() {
       socket.off("call-ended");
       socket.off("ice-candidate");
     };
-  }, [loggedInUser?._id, showNotification, socket, stopVibrate, vibratePhone]);
+  }, [loggedInUser?._id, showNotification, stopVibrate, vibratePhone]);
 
   // Outgoing call
   const handleStartCall = async (callType, targetUser) => {

@@ -1,7 +1,7 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 
-export function signin(
+export async function signin(
   credentials,
   error,
   setError,
@@ -10,47 +10,52 @@ export function signin(
   setLoggedInUser
 ) {
   const validationError = validateSignin(credentials, error, setError);
-  if (!validationError) {
-    axios
-      .post(`${import.meta.env.VITE_BACKEND_URL}/api/auth/sign-in`, credentials)
-      .then((res) => {
-        if (res.data.ok) {
-          setLoggedInUser(res.data.user);
-          toast.success("User Logged In", { autoClose: 1000 });
-          login();
-        } else {
-          throw Error(res.data.error);
-        }
-      })
-      .catch((error) => {
-        toast.error(error.message, { autoClose: 1500 });
-      });
+  if (validationError) return false;
+
+  try {
+    const email = credentials.email.trim().toLowerCase();
+    const res = await axios.post(
+      `${import.meta.env.VITE_BACKEND_URL}/api/auth/sign-in`,
+      { email, password: credentials.password }
+    );
+
+    if (res.data.ok) {
+      setLoggedInUser(res.data.user);
+      localStorage.setItem("chatapp-user", JSON.stringify(res.data.user));
+      login();
+      toast.success("User Logged In", { autoClose: 1000 });
+      navigate("/");
+      return true;
+    }
+
+    throw new Error(res.data.error || "Unable to sign in");
+  } catch (requestError) {
+    const message =
+      requestError.response?.data?.error ||
+      requestError.message ||
+      "Unable to connect to server";
+    toast.error(message, { autoClose: 1500 });
+    return false;
   }
 }
 
 export function validateSignin({ email, password }, error, setError) {
-  var anyErrors = true;
-  if (email === "" && password === "") {
-    setError((prevState) => ({
-      ...prevState,
-      email: "Email is required",
-      password: "Password is required",
-    }));
-  } else {
-    if (email === "") {
-      setError((prevState) => ({
-        ...prevState,
-        email: "Email is required",
-      }));
-    } else if (password === "") {
-      setError((prevState) => ({
-        ...prevState,
-        password: "Password is required",
-      }));
-    } else {
-      anyErrors = false;
-    }
+  let anyErrors = false;
+
+  const nextErrors = { email: "", password: "" };
+  if (!email?.trim()) {
+    nextErrors.email = "Email is required";
+    anyErrors = true;
+  } else if (!email.trim().toLowerCase().endsWith("@gmail.com")) {
+    nextErrors.email = "Only Gmail address allowed";
+    anyErrors = true;
   }
 
+  if (!password) {
+    nextErrors.password = "Password is required";
+    anyErrors = true;
+  }
+
+  setError(nextErrors);
   return anyErrors;
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import "./Signup.css";
 import { Link, useNavigate } from "react-router-dom";
-import { signup } from "./Signup";
+import { signup } from "./Signup.js";
 
 function Signup() {
   const [submitted, setSubmitted] = useState(false);
@@ -32,14 +32,15 @@ function Signup() {
     file: submitted && !form.file ? "Profile photo is required" : "",
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async (event) => {
+    event?.preventDefault();
     setSubmitted(true);
-    signup(form, navigate);
+    await signup(form, navigate);
   };
 
   return (
     <div className="signup-container">
-      <form className="signup-form">
+      <form className="signup-form" onSubmit={handleSubmit}>
         <h2>Sign Up</h2>
 
         <div>
@@ -100,7 +101,7 @@ function Signup() {
         </div>
 
         <div style={{ textAlign: "center" }}>
-          <button type="button" onClick={handleSubmit}>
+          <button type="submit">
             Sign Up
           </button>
         </div>

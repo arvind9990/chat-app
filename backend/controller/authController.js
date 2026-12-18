@@ -8,45 +8,44 @@ function sanitizeImageSource(file) {
   const trimmedFile = file.trim();
   if (!trimmedFile) return null;
 
-  if (trimmedFile.startsWith('data:image/')) {
-    return trimmedFile;
-  }
-
-  if (trimmedFile.startsWith('http://') || trimmedFile.startsWith('https://')) {
-    return trimmedFile;
-  }
+  if (trimmedFile.startsWith('data:image/')) return trimmedFile;
+  if (/^https?:\/\//i.test(trimmedFile)) return trimmedFile;
 
   return null;
 }
 
 async function createUser(req, res) {
-  const data = req.body;
-  const file = req.body.file;
+  const data = req.body || {};
+  const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+  const username = typeof data.username === 'string' ? data.username.trim() : '';
+  const password = typeof data.password === 'string' ? data.password : '';
 
-  if (!data.email || !data.email.endsWith("@gmail.com")) {
-    return res.send({ ok: false, error: "Only Gmail address allowed (@gmail.com)" });
+  if (!email || !email.endsWith("@gmail.com")) {
+    return res.status(400).json({ ok: false, error: "Only Gmail address allowed (@gmail.com)" });
   }
 
-  if (!data.username || data.username.trim() === "") {
-    return res.send({ ok: false, error: "Username is required" });
+  if (!username) {
+    return res.status(400).json({ ok: false, error: "Username is required" });
   }
 
-  if (!data.password || data.password.length < 6) {
-    return res.send({ ok: false, error: "Password must be at least 6 characters" });
+  if (password.length < 6) {
+    return res.status(400).json({ ok: false, error: "Password must be at least 6 characters" });
+  }
+
+  if (!data.city?.trim()) {
+    return res.status(400).json({ ok: false, error: "City is required" });
   }
 
   try {
-    // Check if email already exists
-    const existingUser = await User.findOne({ email: data.email });
+    const existingUser = await User.findOne({ email });
     if (existingUser) {
-      return res.send({ ok: false, error: "Email already registered" });
+      return res.status(409).json({ ok: false, error: "Email already registered" });
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(data.password, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-    let uploadedFile = typeof file === 'string' ? file : '';
-    const validImageSource = sanitizeImageSource(file);
+    let uploadedFile = typeof data.file === 'string' ? data.file : '';
+    const validImageSource = sanitizeImageSource(data.file);
 
     if (validImageSource) {
       try {
@@ -56,46 +55,65 @@ async function createUser(req, res) {
         });
         uploadedFile = imageData.secure_url;
       } catch (uploadError) {
-        console.log("Cloudinary upload failed, using fallback value:", uploadError.message);
+        console.log("Cloudinary upload failed, using provided image:", uploadError.message);
       }
     }
 
+    if (!uploadedFile) {
+      return res.status(400).json({ ok: false, error: "Profile photo is required" });
+    }
+
     const user = new User({
-      ...data,
+      username,
+      email,
       password: hashedPassword,
+      city: data.city.trim(),
+      gender: data.gender,
       file: uploadedFile,
     });
 
     await user.save();
-    res.send({ ok: true, result: "User Account Created Successfully" });
+
+    const safeUser = user.toObject();
+    delete safeUser.password;
+
+    return res.status(201).json({ ok: true, result: "User Account Created Successfully", user: safeUser });
   } catch (error) {
-    console.log(error);
-    res.send({ ok: false, error: "Failed to Create Account" });
+    console.log("Signup error:", error);
+    return res.status(500).json({ ok: false, error: "Failed to Create Account" });
   }
 }
 
 async function signin(req, res) {
-  const { email, password } = req.body;
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
   if (!email || !email.endsWith("@gmail.com")) {
-    return res.send({ ok: false, error: "Only Gmail address allowed" });
+    return res.status(400).json({ ok: false, error: "Only Gmail address allowed" });
+  }
+
+  if (!password) {
+    return res.status(400).json({ ok: false, error: "Password is required" });
   }
 
   try {
     const userdata = await User.findOne({ email });
     if (!userdata) {
-      return res.send({ ok: false, error: "User does not exist" });
+      return res.status(404).json({ ok: false, error: "User does not exist" });
     }
 
-    // Compare hashed password
     const isMatch = await bcrypt.compare(password, userdata.password);
     if (!isMatch) {
-      return res.send({ ok: false, error: "Password is Incorrect" });
+      return res.status(401).json({ ok: false, error: "Password is Incorrect" });
     }
 
-    res.send({ ok: true, result: "Valid User", user: userdata });
+    const safeUser = userdata.toObject();
+    delete safeUser.password;
+
+    return res.status(200).json({ ok: true, result: "Valid User", user: safeUser });
   } catch (error) {
-    res.send({ ok: false, error: error.message });
+    console.log("Signin error:", error);
+    return res.status(500).json({ ok: false, error: "Unable to sign in. Please try again." });
   }
 }
 

@@ -1,0 +1,18 @@
+{
+  "name": "Arvi Chat",
+  "short_name": "Arvi Chat",
+  "description": "Private messaging, chat, photo sharing, and audio/video calls",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e9f3ec",
+  "theme_color": "#166534",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

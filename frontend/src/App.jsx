@@ -8,13 +8,22 @@ const AuthContext = authContext;
 const LoggedInUserContext = loggedInUserContext;
 
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [loggedInUser, setLoggedInUser] = useState(null);
+  const [loggedInUser, setLoggedInUser] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem("chatapp-user");
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      localStorage.removeItem("chatapp-user");
+      return null;
+    }
+  });
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(loggedInUser));
 
   const login = () => setIsLoggedIn(true);
   const logout = () => {
     setIsLoggedIn(false);
     setLoggedInUser(null);
+    localStorage.removeItem("chatapp-user");
   };
 
   return (

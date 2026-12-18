@@ -39,6 +39,40 @@
   width: 100%;
 }
 
+.reply-composer {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 58px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #eef7ef;
+  border-left: 4px solid #16a34a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #1f2937;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+}
+
+.reply-composer button {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.recording {
+  color: #dc2626 !important;
+  animation: pulse-recording 1s infinite;
+}
+
+@keyframes pulse-recording {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
 /* Tablet */
 @media (max-width: 768px) {
   .chat-area-footer input {

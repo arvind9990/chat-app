@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import "./UpdateProfile.css";
 import axios from "axios";
 import loggedInUserContext from "../../context/loggedInUserContext.js";
@@ -8,11 +8,13 @@ import { useNavigate } from "react-router-dom";
 
 function UpdateProfile() {
   const { loggedInUser, setLoggedInUser } = useContext(loggedInUserContext);
-  const naviagte = useNavigate();
+  const navigate = useNavigate();
+  const [newPassword, setNewPassword] = useState("");
 
   const updateUser = () => {
     const updatedData = { ...loggedInUser };
     delete updatedData._id;
+    if (newPassword) updatedData.password = newPassword;
 
     axios
       .put(
@@ -20,15 +22,17 @@ function UpdateProfile() {
         updatedData,
       )
       .then((res) => {
-        if (res.data.ok) {
-          toast.success("Updated User Data", { autoClose: 1500 });
-          naviagte("/profile");
-        } else {
-          throw Error();
+        if (!res.data.ok || !res.data.user) {
+          throw new Error(res.data.error || "Failed to update profile");
         }
+        setLoggedInUser(res.data.user);
+        localStorage.setItem("chatapp-user", JSON.stringify(res.data.user));
+        setNewPassword("");
+        toast.success("Updated User Data", { autoClose: 1500 });
+        navigate("/profile");
       })
-      .catch(() => {
-        toast.error("Failed to Update", { autoClose: 2000 });
+      .catch((error) => {
+        toast.error(error.response?.data?.error || error.message || "Failed to Update", { autoClose: 2000 });
       });
   };
 
@@ -56,8 +60,8 @@ function UpdateProfile() {
           <input
             type="password"
             placeholder="Password"
-            value={loggedInUser.password}
-            onChange={(e) => setLoggedInUser({ ...loggedInUser, password: e.target.value })}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
           />
         </div>
         <div>
